@@ -1,0 +1,46 @@
+@inherits LayoutComponentBase
+@inject DemoAuthState Auth
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <div class="top-row px-4">
+            @if (Auth.IsAuthenticated)
+            {
+                <span class="signed-in">Signed in as @Auth.DisplayName</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="SignOut">Sign out</button>
+            }
+            else
+            {
+                <span class="signed-in">Not signed in</span>
+            }
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.StateChanged += OnAuthStateChanged;
+        await Auth.InitializeAsync();
+    }
+
+    private void SignOut()
+    {
+        Auth.SignOut();
+        Navigation.NavigateTo("");
+    }
+
+    private void OnAuthStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Auth.StateChanged -= OnAuthStateChanged;
+}

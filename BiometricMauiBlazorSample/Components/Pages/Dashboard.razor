@@ -1,0 +1,99 @@
+@page "/dashboard"
+@inject DemoAuthState Auth
+@inject BiometricAuthService Biometrics
+@inject NavigationManager Navigation
+
+<div class="dashboard">
+    <header class="dashboard-header">
+        <div>
+            <p class="eyebrow">Secure area</p>
+            <h1>Dashboard</h1>
+            <p class="muted">This page is available after the demo login succeeds.</p>
+        </div>
+        <span class="status-pill ready">Authenticated</span>
+    </header>
+
+    <section class="metrics-grid">
+        <div class="metric-card">
+            <span>Open tasks</span>
+            <strong>12</strong>
+        </div>
+        <div class="metric-card">
+            <span>Approvals</span>
+            <strong>4</strong>
+        </div>
+        <div class="metric-card">
+            <span>Security score</span>
+            <strong>92%</strong>
+        </div>
+    </section>
+
+    <section class="biometric-card">
+        <div>
+            <h2>Biometric registration</h2>
+            <p>@biometricStatus</p>
+            <p class="muted">The sample stores only an opt-in flag for this demo account. Biometric templates remain in Android or iOS secure storage managed by the operating system.</p>
+        </div>
+
+        <div class="biometric-actions">
+            <span class="status-pill @(Auth.IsBiometricEnabled ? "ready" : "")">
+                @(Auth.IsBiometricEnabled ? "Enabled" : "Disabled")
+            </span>
+            <button class="btn btn-primary" type="button" disabled="@(!isBiometricAvailable || isBusy)" @onclick="RegisterBiometricsAsync">
+                Register biometrics
+            </button>
+            <button class="btn btn-outline-secondary" type="button" disabled="@(!Auth.IsBiometricEnabled || isBusy)" @onclick="DisableBiometricsAsync">
+                Disable
+            </button>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <p class="status-message">@message</p>
+    }
+</div>
+
+@code {
+    private string biometricStatus = "Checking device support...";
+    private string? message;
+    private bool isBiometricAvailable;
+    private bool isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+
+        if (!Auth.IsAuthenticated)
+        {
+            Navigation.NavigateTo("");
+            return;
+        }
+
+        var status = await Biometrics.GetStatusAsync();
+        isBiometricAvailable = status.IsAvailable;
+        biometricStatus = status.Message;
+    }
+
+    private async Task RegisterBiometricsAsync()
+    {
+        isBusy = true;
+        message = null;
+
+        var result = await Biometrics.RegisterAsync();
+
+        if (result.Succeeded)
+        {
+            await Auth.SetBiometricEnabledAsync(true);
+        }
+
+        message = result.Message;
+        isBusy = false;
+    }
+
+    private async Task DisableBiometricsAsync()
+    {
+        await Auth.SetBiometricEnabledAsync(false);
+        message = "Biometric sign-in disabled for the demo user.";
+    }
+}

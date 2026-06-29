@@ -1,0 +1,104 @@
+@page "/"
+@inject DemoAuthState Auth
+@inject BiometricAuthService Biometrics
+@inject NavigationManager Navigation
+
+<div class="auth-shell">
+    <section class="auth-panel">
+        <p class="eyebrow">MAUI Blazor Hybrid</p>
+        <h1>Sample login</h1>
+        <p class="muted">Sign in with the demo account, then enable device biometrics from the dashboard.</p>
+
+        <form class="login-form" @onsubmit="SignInWithPasswordAsync" @onsubmit:preventDefault>
+            <label>
+                Email
+                <input class="form-control" type="email" @bind="email" autocomplete="username" />
+            </label>
+            <label>
+                Password
+                <input class="form-control" type="password" @bind="password" autocomplete="current-password" />
+            </label>
+            <button class="btn btn-primary w-100" type="submit" disabled="@isBusy">Sign in</button>
+        </form>
+
+        <button class="btn btn-outline-primary w-100 mt-3" type="button" disabled="@(!Auth.IsBiometricEnabled || isBusy)" @onclick="SignInWithBiometricsAsync">
+            Sign in with biometrics
+        </button>
+
+        <div class="sample-credentials">
+            <strong>Demo credentials</strong>
+            <span>demo@sample.test</span>
+            <span>Passw0rd!</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(message))
+        {
+            <p class="status-message">@message</p>
+        }
+    </section>
+
+    <section class="device-panel">
+        <h2>Biometric readiness</h2>
+        <p>@biometricStatus</p>
+        <span class="status-pill @(Auth.IsBiometricEnabled ? "ready" : "")">
+            @(Auth.IsBiometricEnabled ? "Registered for demo user" : "Not registered")
+        </span>
+    </section>
+</div>
+
+@code {
+    private string email = "demo@sample.test";
+    private string password = "Passw0rd!";
+    private string? message;
+    private string biometricStatus = "Checking device support...";
+    private bool isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitializeAsync();
+
+        if (Auth.IsAuthenticated)
+        {
+            Navigation.NavigateTo("dashboard");
+            return;
+        }
+
+        var status = await Biometrics.GetStatusAsync();
+        biometricStatus = status.Message;
+    }
+
+    private async Task SignInWithPasswordAsync()
+    {
+        isBusy = true;
+        message = null;
+
+        var result = await Auth.SignInWithPasswordAsync(email.Trim(), password);
+        isBusy = false;
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("dashboard");
+            return;
+        }
+
+        message = result.Message;
+    }
+
+    private async Task SignInWithBiometricsAsync()
+    {
+        isBusy = true;
+        message = null;
+
+        var result = await Biometrics.AuthenticateAsync();
+
+        if (result.Succeeded)
+        {
+            await Auth.SignInWithBiometricsAsync();
+            Navigation.NavigateTo("dashboard");
+            return;
+        }
+
+        message = result.Message;
+        isBusy = false;
+    }
+}
